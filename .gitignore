@@ -19,3 +19,65 @@
 # ===== OS =====
 Thumbs.db
 .DS_Store
+
+############################
+# 🌱 GENERAL
+############################
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.temp
+
+############################
+# 🧠 IntelliJ IDEA
+############################
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+############################
+# ☕ BACKEND (Spring Boot / Maven)
+############################
+Backend/**/target/
+Backend/**/build/
+Backend/**/.classpath
+Backend/**/.project
+Backend/**/.settings/
+
+############################
+# ☕ BACKEND (Gradle if ever used)
+############################
+Backend/**/.gradle/
+
+############################
+# 🅰️ FRONTEND (Angular / Node)
+############################
+Frontend/node_modules/
+Frontend/dist/
+Frontend/.angular/
+Frontend/.cache/
+Frontend/.vscode/
+
+############################
+# 🧪 ENV & SECRETS
+############################
+.env
+.env.*
+application-local.yml
+application-local.properties
+
+############################
+# 🪟 WINDOWS
+############################
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+############################
+# 🔐 OPTIONAL (if generated)
+############################
+*.keystore
+*.jks

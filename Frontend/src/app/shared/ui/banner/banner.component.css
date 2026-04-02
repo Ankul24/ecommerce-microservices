@@ -1,0 +1,99 @@
+.banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 320px;
+  padding: 48px 72px;
+  border-radius: 24px;
+  color: #fff;
+  overflow: hidden;
+  box-shadow: 0 18px 45px rgba(15, 23, 42, 0.45);
+  background-size: cover;
+  background-position: center;
+}
+
+.banner-primary {
+  background-image: linear-gradient(120deg, #0f172a, #1d4ed8);
+}
+
+.banner-dark {
+  background-image: linear-gradient(135deg, #020617, #0f172a);
+}
+
+.banner-soft {
+  background-image: linear-gradient(120deg, #f97316, #ec4899);
+}
+
+.banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at top left, rgba(255,255,255,0.26), transparent 50%);
+  opacity: .7;
+  pointer-events: none;
+}
+
+.banner-content {
+  position: relative;
+  max-width: 520px;
+  z-index: 1;
+}
+
+.align-center {
+  justify-content: center;
+  text-align: center;
+}
+
+.align-left {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.banner-title {
+  font-size: 2.6rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin: 0 0 12px;
+}
+
+.banner-subtitle {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  max-width: 420px;
+  margin: 0 0 24px;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.align-center .banner-subtitle {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.banner-cta {
+  padding-inline: 28px;
+  padding-block: 10px;
+  border-radius: 999px;
+  font-weight: 600;
+  text-transform: none;
+  box-shadow: 0 14px 35px rgba(15, 118, 110, 0.55);
+}
+
+.banner-cta:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 18px 45px rgba(21, 128, 61, 0.65);
+}
+
+@media (max-width: 900px) {
+  .banner {
+    padding: 32px 24px;
+    min-height: 260px;
+    border-radius: 18px;
+  }
+  .banner-title {
+    font-size: 2.05rem;
+  }
+  .banner-subtitle {
+    font-size: .98rem;
+  }
+}
+

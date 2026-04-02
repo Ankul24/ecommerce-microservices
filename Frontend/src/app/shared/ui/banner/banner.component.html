@@ -1,0 +1,15 @@
+<div class="banner"
+     [ngClass]="['banner-' + gradientClass, 'align-' + align]"
+     [ngStyle]="backgroundImage ? {'background-image': 'linear-gradient(rgba(0,0,0,0.55), rgba(0,0,0,0.7)), url(' + backgroundImage + ')'} : null">
+  <div class="banner-content">
+    <h1 class="banner-title">{{ title }}</h1>
+    <p class="banner-subtitle">{{ subtitle }}</p>
+    <button *ngIf="showCta"
+            mat-raised-button
+            color="accent"
+            class="banner-cta">
+      {{ ctaLabel }}
+    </button>
+  </div>
+</div>
+

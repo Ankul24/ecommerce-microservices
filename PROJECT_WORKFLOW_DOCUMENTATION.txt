@@ -1,0 +1,1609 @@
+================================================================================
+                    SHOP-IT E-COMMERCE PROJECT
+              COMPLETE WORKFLOW DOCUMENTATION
+================================================================================
+
+Date: 2024
+Project: Shop-IT Full-Stack E-Commerce Platform
+Architecture: Microservices (Spring Boot) + Angular Frontend
+
+================================================================================
+1. COMPLETE PROJECT WORKFLOW
+================================================================================
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1.1 CUSTOMER FLOW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Step 1: REGISTER/LOGIN
+  ├─ Customer visits frontend (http://localhost:4200)
+  ├─ Chooses to Register or Login
+  ├─ Frontend → POST /auth/sign-up (Register) OR POST /auth/authenticate (Login)
+  ├─ Request routed through API Gateway (Port 9005)
+  ├─ API Gateway → Auth Service (Port 9001)
+  ├─ Auth Service validates credentials and creates/authenticates user
+  ├─ Auth Service generates JWT token with userId and role (CUSTOMER)
+  ├─ Response: { userId, role, token }
+  ├─ Frontend stores token in localStorage
+  └─ Customer redirected to Dashboard
+
+Step 2: BROWSE PRODUCTS
+  ├─ Customer navigates to Dashboard (/customer/dashboard)
+  ├─ Frontend → GET /product (via API Gateway)
+  ├─ API Gateway → Product Service (Port 9002)
+  ├─ Product Service queries product_db
+  ├─ Returns list of products with images, prices, categories
+  ├─ Frontend displays products in grid layout
+  ├─ Customer can:
+  │   ├─ Search products: GET /product/search/{title}
+  │   ├─ Filter by category: GET /product/category/name/{name}
+  │   └─ View all products: GET /product
+  └─ Products displayed with images, names, prices, categories
+
+Step 3: VIEW PRODUCT DETAILS
+  ├─ Customer clicks on product name/card
+  ├─ Frontend navigates to: /customer/product/{productId}
+  ├─ Frontend → GET /product/{productId} (via API Gateway)
+  ├─ API Gateway → Product Service
+  ├─ Product Service returns:
+  │   ├─ Product details (name, description, price, image, category)
+  │   ├─ FAQ list (if available)
+  │   └─ Reviews (if available)
+  ├─ Frontend displays product details page
+  └─ Customer can:
+      ├─ Add to Cart
+      ├─ Add to Wishlist
+      └─ View reviews and FAQs
+
+Step 4: ADD TO CART
+  ├─ Customer clicks "Add to Cart" button
+  ├─ Frontend → POST /api/customer/cart
+  │   Body: { userId, productId }
+  ├─ API Gateway → Cart Service (Port 8083)
+  ├─ Cart Service:
+  │   ├─ Checks if cart exists for userId
+  │   ├─ If not, creates new Cart
+  │   ├─ Checks if product already in cart
+  │   ├─ If exists, increments quantity
+  │   └─ If new, adds CartItem with quantity=1
+  ├─ Cart Service saves to cart_db
+  ├─ Returns CartResponseDto with updated cart
+  └─ Frontend shows success message
+
+Step 5: ADD TO WISHLIST
+  ├─ Customer clicks wishlist icon on product details
+  ├─ Frontend → POST /api/customer/wishlist
+  │   Body: { userId, productId }
+  ├─ API Gateway → Cart Service
+  ├─ Cart Service:
+  │   ├─ Checks if wishlist exists for userId
+  │   ├─ If not, creates new Wishlist
+  │   ├─ Checks if product already in wishlist
+  │   ├─ If exists, returns error "Already in Wishlist"
+  │   └─ If new, adds WishlistItem
+  ├─ Cart Service saves to cart_db
+  ├─ Returns WishlistResponseDto
+  └─ Frontend shows success message
+
+Step 6: VIEW CART
+  ├─ Customer navigates to Cart (/customer/cart)
+  ├─ Frontend → GET /api/customer/cart/{userId}
+  ├─ API Gateway → Cart Service
+  ├─ Cart Service:
+  │   ├─ Retrieves Cart from cart_db
+  │   ├─ For each CartItem, fetches product details via ProductClient
+  │   ├─ Calculates total amount
+  │   ├─ Applies coupon discount if coupon code exists
+  │   └─ Returns CartResponseDto with items and totals
+  ├─ Frontend displays:
+  │   ├─ Cart items with images, names, prices, quantities
+  │   ├─ Subtotal amount
+  │   ├─ Coupon code (if applied)
+  │   ├─ Discount amount
+  │   └─ Final total amount
+  └─ Customer can:
+      ├─ Increase quantity: POST /api/customer/addition
+      ├─ Decrease quantity: POST /api/customer/deduction
+      ├─ Apply coupon: GET /api/customer/coupon/{userId}/{code}
+      └─ Place order: Opens Place Order dialog
+
+Step 7: APPLY COUPON
+  ├─ Customer enters coupon code in cart page
+  ├─ Frontend → GET /api/customer/coupon/{userId}/{code}
+  ├─ API Gateway → Cart Service
+  ├─ Cart Service:
+  │   ├─ Validates coupon exists in cart_db
+  │   ├─ Checks if coupon is active
+  │   ├─ If valid, sets couponCode on Cart
+  │   └─ Recalculates cart totals with discount
+  ├─ Returns updated CartResponseDto with discount applied
+  └─ Frontend refreshes cart display with new totals
+
+Step 8: VIEW WISHLIST
+  ├─ Customer navigates to Wishlist (/customer/wishlist)
+  ├─ Frontend → GET /api/customer/wishlist/{userId}
+  ├─ API Gateway → Cart Service
+  ├─ Cart Service:
+  │   ├─ Retrieves Wishlist from cart_db
+  │   ├─ For each WishlistItem, fetches product details via ProductClient
+  │   └─ Returns WishlistResponseDto with items
+  ├─ Frontend displays wishlist items
+  └─ Customer can:
+      ├─ Remove item: DELETE /api/customer/wishlist/{userId}/{productId}
+      └─ Add to cart from wishlist
+
+Step 9: CHECKOUT / PLACE ORDER
+  ├─ Customer clicks "Place Order" in cart
+  ├─ Frontend opens Place Order dialog
+  ├─ Customer enters:
+  │   ├─ Address
+  │   ├─ Contact information
+  │   └─ Payment details (if integrated)
+  ├─ Frontend → POST /api/customer/placedOrder
+  │   Body: { userId, address, orderDescription, ... }
+  ├─ API Gateway → Order Service (Port 8084)
+  ├─ Order Service:
+  │   ├─ Creates CustomerOrder
+  │   ├─ Fetches cart via CartClient: GET /api/customer/cart/{userId}
+  │   ├─ Creates OrderItems from CartItems
+  │   ├─ Calculates order total (with coupon discount if applied)
+  │   ├─ Sets order status to PLACED
+  │   ├─ Saves order to order_db
+  │   └─ Clears cart: DELETE /api/customer/cart/{userId}
+  ├─ Returns OrderResponseDto
+  └─ Frontend shows order confirmation
+
+Step 10: ORDER HISTORY
+  ├─ Customer navigates to My Orders (/customer/my_orders)
+  ├─ Frontend → GET /api/customer/myOrders/{userId}
+  ├─ API Gateway → Order Service
+  ├─ Order Service queries order_db for user's orders
+  ├─ Returns list of orders with status, date, total
+  ├─ Frontend displays order list
+  └─ Customer can:
+      ├─ View order details: GET /api/customer/ordered-products/{orderId}
+      └─ Review products: Navigate to review page
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+1.2 ADMIN FLOW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Step 1: ADMIN LOGIN
+  ├─ Admin visits frontend
+  ├─ Admin logs in with admin credentials
+  ├─ Frontend → POST /auth/authenticate
+  ├─ Auth Service validates and returns role=ADMIN
+  ├─ Frontend stores token and role
+  └─ Admin redirected to Admin Dashboard
+
+Step 2: ADMIN DASHBOARD
+  ├─ Admin navigates to /admin/dashboard
+  ├─ Dashboard shows:
+  │   ├─ Total products count
+  │   ├─ Total orders count
+  │   ├─ Recent orders
+  │   └─ Quick actions
+  └─ Admin can navigate to:
+      ├─ Product Management
+      ├─ Order Management
+      ├─ Coupon Management
+      └─ Analytics
+
+Step 3: MANAGE PRODUCTS
+  ├─ Admin navigates to Product Management
+  ├─ View All Products:
+  │   ├─ Frontend → GET /product/admin (or GET /product)
+  │   ├─ Product Service returns all products
+  │   └─ Admin sees product list with edit/delete options
+  
+  ├─ Add Product:
+  │   ├─ Admin navigates to Post Product (/admin/post-product)
+  │   ├─ Admin fills form: name, description, price, category, image
+  │   ├─ Frontend → POST /product/admin (multipart/form-data)
+  │   │   Body: productDto (JSON) + image (file)
+  │   ├─ API Gateway → Product Service
+  │   ├─ Product Service:
+  │   │   ├─ Validates category exists
+  │   │   ├─ Creates Product entity
+  │   │   ├─ Converts image to byte array
+  │   │   └─ Saves to product_db
+  │   └─ Returns created Product
+  
+  ├─ Edit Product:
+  │   ├─ Admin clicks "Edit" on product
+  │   ├─ Frontend navigates to /admin/update-product/{id}
+  │   ├─ Frontend → GET /product/{id} to load existing data
+  │   ├─ Product Service returns product with category
+  │   ├─ Frontend populates form with existing data
+  │   ├─ Admin modifies fields (name, description, price, category, image)
+  │   ├─ Frontend → PUT /product/admin/{id} (multipart/form-data)
+  │   ├─ Product Service:
+  │   │   ├─ Retrieves existing product
+  │   │   ├─ Updates name, description, price
+  │   │   ├─ Updates category if categoryId changed
+  │   │   ├─ Updates image if new image provided
+  │   │   └─ Saves to product_db
+  │   └─ Returns updated Product
+  
+  └─ Delete Product:
+      ├─ Admin clicks "Delete" on product
+      ├─ Frontend → DELETE /product/admin/{id}
+      ├─ Product Service deletes from product_db
+      └─ Product removed from list
+
+Step 4: MANAGE CATEGORIES
+  ├─ Admin navigates to Post Category
+  ├─ Admin creates category: POST /product/admin/category
+  ├─ Product Service saves Category to product_db
+  └─ Category available for product assignment
+
+Step 5: MANAGE COUPONS
+  ├─ Admin navigates to Post Coupon (/admin/post-coupon)
+  ├─ Admin fills form:
+  │   ├─ Name: Coupon name
+  │   ├─ Code: Unique coupon code
+  │   ├─ Discount: Discount percentage (0-100)
+  │   └─ Expiration Date: Optional expiry date
+  ├─ Frontend → POST /api/admin/coupons
+  │   Body: { name, code, discount, expirationDate }
+  ├─ API Gateway → Cart Service
+  ├─ Cart Service:
+  │   ├─ Creates Coupon entity
+  │   ├─ Sets active=true by default
+  │   └─ Saves to cart_db
+  ├─ Returns created Coupon
+  └─ Coupon available for customers to use
+
+Step 6: VIEW ORDERS
+  ├─ Admin navigates to Orders (/admin/orders)
+  ├─ Frontend → GET /api/admin/placedOrders
+  ├─ API Gateway → Order Service
+  ├─ Order Service returns all orders from order_db
+  ├─ Frontend displays orders with:
+  │   ├─ Order ID
+  │   ├─ Customer ID
+  │   ├─ Order Date
+  │   ├─ Status (PLACED, SHIPPED, DELIVERED, CANCELLED)
+  │   └─ Total Amount
+  └─ Admin can:
+      ├─ View order details
+      └─ Update order status
+
+Step 7: UPDATE ORDER STATUS
+  ├─ Admin selects order and new status
+  ├─ Frontend → PUT /api/admin/order/{orderId}/{status}
+  ├─ API Gateway → Order Service
+  ├─ Order Service:
+  │   ├─ Retrieves order from order_db
+  │   ├─ Updates order status
+  │   └─ Saves updated order
+  └─ Order status updated
+
+Step 8: ANALYTICS
+  ├─ Admin navigates to Analytics (/admin/analytics)
+  ├─ Frontend → GET /api/admin/order/analytics
+  ├─ API Gateway → Order Service
+  ├─ Order Service:
+  │   ├─ Queries order_db
+  │   ├─ Groups orders by status
+  │   └─ Returns analytics data
+  ├─ Frontend displays:
+  │   ├─ Orders by status (PLACED, SHIPPED, DELIVERED, CANCELLED)
+  │   ├─ Total revenue
+  │   └─ Charts/graphs
+
+================================================================================
+2. ER DIAGRAM (TEXT-BASED)
+================================================================================
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2.1 AUTH_DB (Auth Service Database)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌─────────────────┐
+│      USER       │
+├─────────────────┤
+│ id (PK)         │
+│ name            │
+│ email           │
+│ password        │
+│ role            │ (ADMIN/CUSTOMER)
+└─────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2.2 PRODUCT_DB (Product Service Database)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌─────────────────┐         ┌─────────────────┐
+│    CATEGORY     │         │     PRODUCT     │
+├─────────────────┤         ├─────────────────┤
+│ id (PK)         │◄──┐      │ id (PK)         │
+│ name            │   │      │ name            │
+└─────────────────┘   │      │ description     │
+                       │      │ price           │
+                       │      │ image (BLOB)    │
+                       │      │ category_id(FK) │──┘
+                       └──────┼─────────────────┤
+                              └─────────────────┘
+
+Relationship: Category (1) ────< (Many) Products
+  - One Category can have many Products
+  - Each Product belongs to one Category
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2.3 CART_DB (Cart Service Database)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌─────────────────┐         ┌─────────────────┐
+│      CART       │         │    CART_ITEM    │
+├─────────────────┤         ├─────────────────┤
+│ id (PK)         │◄──┐      │ id (PK)         │
+│ user_id         │   │      │ cart_id (FK)    │──┘
+│ coupon_code(FK) │   │      │ product_id      │
+│ created_at      │   │      │ quantity        │
+│ updated_at      │   │      └─────────────────┘
+└─────────────────┘   │
+                       │
+                       │      ┌─────────────────┐
+                       │      │   WISHLIST      │
+                       │      ├─────────────────┤
+                       │      │ id (PK)         │◄──┐
+                       │      │ user_id         │   │
+                       │      │ created_at      │   │
+                       │      │ updated_at      │   │
+                       │      └─────────────────┘   │
+                       │                              │
+                       │      ┌─────────────────┐    │
+                       │      │ WISHLIST_ITEM   │    │
+                       │      ├─────────────────┤    │
+                       │      │ id (PK)         │    │
+                       │      │ wishlist_id(FK) │───┘
+                       │      │ product_id      │
+                       │      └─────────────────┘
+                       │
+                       │      ┌─────────────────┐
+                       └──────│     COUPON      │
+                              ├─────────────────┤
+                              │ code (PK)       │
+                              │ name            │
+                              │ discount_percent│
+                              │ active          │
+                              └─────────────────┘
+
+Relationships:
+  - Cart (1) ────< (Many) CartItem
+  - Cart (Many) ────> (1) Coupon (via coupon_code)
+  - Wishlist (1) ────< (Many) WishlistItem
+
+Note: product_id in CartItem and WishlistItem references Product in Product Service
+      (Inter-service reference, not a foreign key)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2.4 ORDER_DB (Order Service Database)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌─────────────────┐         ┌─────────────────┐
+│  CUSTOMER_ORDER │         │   ORDER_ITEM    │
+├─────────────────┤         ├─────────────────┤
+│ id (PK)         │◄──┐      │ id (PK)         │
+│ user_id         │   │      │ order_id (FK)   │──┘
+│ order_date      │   │      │ product_id      │
+│ order_status    │   │      │ quantity        │
+│ address         │   │      │ price           │
+│ order_desc      │   │      └─────────────────┘
+│ total_amount    │   │
+│ coupon_code     │   │
+└─────────────────┘   │
+                       │
+                       └──────┐
+                              │
+                              │ (References Product Service)
+                              │ product_id in OrderItem
+                              │ is inter-service reference
+
+Relationship: CustomerOrder (1) ────< (Many) OrderItem
+
+Order Status Enum:
+  - PLACED
+  - SHIPPED
+  - DELIVERED
+  - CANCELLED
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+2.5 COMPLETE ER DIAGRAM OVERVIEW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌──────────────┐
+│ AUTH_DB      │
+│              │
+│ ┌──────────┐│
+│ │   USER   ││
+│ └──────────┘│
+└──────────────┘
+       │
+       │ (user_id reference)
+       │
+┌──────────────┐      ┌──────────────┐      ┌──────────────┐
+│ PRODUCT_DB   │      │   CART_DB    │      │  ORDER_DB    │
+│              │      │              │      │              │
+│ ┌──────────┐│      │ ┌──────────┐│      │ ┌──────────┐│
+│ │ CATEGORY ││      │ │   CART   ││      │ │  ORDER   ││
+│ └────┬─────┘│      │ └────┬─────┘│      │ └────┬─────┘│
+│      │      │      │      │      │      │      │      │
+│ ┌────▼────┐│      │ ┌────▼────┐│      │ ┌────▼────┐│
+│ │ PRODUCT ││◄─────┼─│CART_ITEM││      │ │ORDER_ITEM│
+│ └─────────┘│      │ └─────────┘│      │ └─────────┘│
+│            │      │             │      │            │
+│            │      │ ┌──────────┐│      │            │
+│            │      │ │ WISHLIST ││      │            │
+│            │      │ └────┬─────┘│      │            │
+│            │      │      │      │      │            │
+│            │      │ ┌────▼────┐│      │            │
+│            │      │ │WISHLIST ││      │            │
+│            │      │ │  ITEM   ││      │            │
+│            │      │ └─────────┘│      │            │
+│            │      │             │      │            │
+│            │      │ ┌──────────┐│      │            │
+│            │      │ │  COUPON  ││      │            │
+│            │      │ └──────────┘│      │            │
+└────────────┘      └─────────────┘      └────────────┘
+
+Inter-Service References:
+  - CartItem.product_id → Product.id (via ProductClient)
+  - WishlistItem.product_id → Product.id (via ProductClient)
+  - OrderItem.product_id → Product.id (via ProductClient)
+  - Cart.user_id → User.id (string reference)
+  - Order.user_id → User.id (string reference)
+
+================================================================================
+3. FLOW CHARTS (TEXT-BASED)
+================================================================================
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3.1 OVERALL SYSTEM FLOW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+                    ┌─────────────┐
+                    │   CLIENT    │
+                    │  (Browser)  │
+                    └──────┬──────┘
+                           │
+                           │ HTTP Request
+                           │ (with JWT Token)
+                           ▼
+                    ┌─────────────┐
+                    │ API GATEWAY │
+                    │  (Port 9005)│
+                    └──────┬──────┘
+                           │
+                           │ Route Matching
+                           │ Service Discovery
+                           ▼
+                    ┌─────────────┐
+                    │   EUREKA    │
+                    │  (Port 8761)│
+                    └──────┬──────┘
+                           │
+        ┌──────────────────┼──────────────────┐
+        │                  │                  │
+        ▼                  ▼                  ▼
+   ┌─────────┐      ┌─────────┐      ┌─────────┐
+   │  AUTH   │      │ PRODUCT │      │  CART   │
+   │ SERVICE │      │ SERVICE │      │ SERVICE │
+   └────┬────┘      └────┬────┘      └────┬────┘
+        │                │                │
+        ▼                ▼                ▼
+   ┌─────────┐      ┌─────────┐      ┌─────────┐
+   │ auth_db │      │product_db│      │ cart_db │
+   └─────────┘      └─────────┘      └─────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3.2 AUTHENTICATION FLOW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+START
+  │
+  ▼
+┌─────────────────┐
+│ User enters     │
+│ credentials     │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Frontend sends  │
+│ POST /auth/      │
+│ authenticate    │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ API Gateway      │
+│ routes to        │
+│ Auth Service     │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Auth Service     │
+│ validates        │
+│ credentials      │
+└────────┬────────┘
+         │
+    ┌────┴────┐
+    │         │
+    ▼         ▼
+┌───────┐ ┌──────────┐
+│Valid? │ │ Invalid  │
+└───┬───┘ └────┬─────┘
+    │          │
+    │          ▼
+    │    ┌──────────┐
+    │    │ Return   │
+    │    │ Error    │
+    │    └──────────┘
+    │
+    ▼
+┌─────────────────┐
+│ Generate JWT     │
+│ Token with       │
+│ userId & role    │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Return Token +   │
+│ User Info        │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Frontend stores  │
+│ token in         │
+│ localStorage     │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Redirect to     │
+│ Dashboard       │
+└─────────────────┘
+         │
+         ▼
+       END
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3.3 PRODUCT MANAGEMENT FLOW (ADMIN)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+START
+  │
+  ▼
+┌─────────────────┐
+│ Admin navigates │
+│ to Product Mgmt │
+└────────┬────────┘
+         │
+    ┌────┴────┐
+    │         │
+    ▼         ▼
+┌───────┐ ┌──────────┐
+│ Add  │ │  Edit    │
+│Product│ │ Product  │
+└───┬───┘ └────┬─────┘
+    │          │
+    │          ▼
+    │    ┌──────────┐
+    │    │ Load     │
+    │    │ Product  │
+    │    │ Details  │
+    │    └────┬─────┘
+    │         │
+    │         ▼
+    │    ┌──────────┐
+    │    │ Populate │
+    │    │ Form     │
+    │    └────┬─────┘
+    │         │
+    └─────────┼─────────┐
+              │         │
+              ▼         ▼
+         ┌──────────┐
+         │ Admin    │
+         │ fills    │
+         │ form     │
+         └────┬─────┘
+              │
+              ▼
+         ┌──────────┐
+         │ Submit   │
+         │ Form     │
+         └────┬─────┘
+              │
+              ▼
+         ┌──────────┐
+         │ POST/PUT │
+         │ /product │
+         │ /admin   │
+         └────┬─────┘
+              │
+              ▼
+         ┌──────────┐
+         │ Product  │
+         │ Service  │
+         │ validates│
+         └────┬─────┘
+              │
+         ┌────┴────┐
+         │         │
+         ▼         ▼
+    ┌───────┐ ┌──────────┐
+    │Valid? │ │ Invalid  │
+    └───┬───┘ └────┬─────┘
+        │          │
+        │          ▼
+        │    ┌──────────┐
+        │    │ Return   │
+        │    │ Error    │
+        │    └──────────┘
+        │
+        ▼
+    ┌──────────┐
+    │ Save to  │
+    │ product_db│
+    └────┬─────┘
+         │
+         ▼
+    ┌──────────┐
+    │ Return   │
+    │ Product  │
+    └────┬─────┘
+         │
+         ▼
+    ┌──────────┐
+    │ Frontend │
+    │ shows    │
+    │ success  │
+    └────┬─────┘
+         │
+         ▼
+    ┌──────────┐
+    │ Refresh  │
+    │ Product  │
+    │ List     │
+    └────┬─────┘
+         │
+         ▼
+        END
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3.4 SHOPPING CART FLOW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+START
+  │
+  ▼
+┌─────────────────┐
+│ Customer clicks │
+│ "Add to Cart"   │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ POST /api/      │
+│ customer/cart   │
+│ {userId,        │
+│  productId}     │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Cart Service    │
+│ receives request│
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Check if Cart   │
+│ exists for user │
+└────────┬────────┘
+         │
+    ┌────┴────┐
+    │         │
+    ▼         ▼
+┌───────┐ ┌──────────┐
+│Exists │ │ Not Exists│
+└───┬───┘ └────┬─────┘
+    │          │
+    │          ▼
+    │    ┌──────────┐
+    │    │ Create   │
+    │    │ new Cart │
+    │    └────┬─────┘
+    │         │
+    └─────────┼─────────┐
+              │         │
+              ▼         ▼
+         ┌──────────┐
+         │ Check if │
+         │ product  │
+         │ in cart  │
+         └────┬─────┘
+              │
+         ┌────┴────┐
+         │         │
+         ▼         ▼
+    ┌───────┐ ┌──────────┐
+    │Exists │ │ New Item │
+    └───┬───┘ └────┬─────┘
+        │          │
+        │          ▼
+        │    ┌──────────┐
+        │    │ Create   │
+        │    │ CartItem │
+        │    │ qty=1    │
+        │    └────┬─────┘
+        │         │
+        ▼         │
+    ┌──────────┐  │
+    │ Increment│  │
+    │ Quantity │  │
+    └────┬─────┘  │
+         │        │
+         └────────┼──┐
+                  │  │
+                  ▼  ▼
+             ┌──────────┐
+             │ Save Cart│
+             │ to cart_db│
+             └────┬─────┘
+                  │
+                  ▼
+             ┌──────────┐
+             │ Fetch    │
+             │ Product  │
+             │ Details  │
+             │ via      │
+             │ ProductClient│
+             └────┬─────┘
+                  │
+                  ▼
+             ┌──────────┐
+             │ Calculate│
+             │ Totals   │
+             └────┬─────┘
+                  │
+                  ▼
+             ┌──────────┐
+             │ Return   │
+             │ CartResponse│
+             └────┬─────┘
+                  │
+                  ▼
+             ┌──────────┐
+             │ Frontend │
+             │ updates  │
+             │ Cart UI  │
+             └────┬─────┘
+                  │
+                  ▼
+                 END
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3.5 COUPON APPLICATION FLOW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+START
+  │
+  ▼
+┌─────────────────┐
+│ Customer enters │
+│ coupon code     │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Frontend sends  │
+│ GET /api/       │
+│ customer/coupon │
+│ /{userId}/{code}│
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Cart Service    │
+│ receives request│
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Retrieve Cart   │
+│ from cart_db    │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Lookup Coupon   │
+│ by code         │
+└────────┬────────┘
+         │
+    ┌────┴────┐
+    │         │
+    ▼         ▼
+┌───────┐ ┌──────────┐
+│Found? │ │ Not Found│
+└───┬───┘ └────┬─────┘
+    │          │
+    │          ▼
+    │    ┌──────────┐
+    │    │ Return    │
+    │    │ Error:    │
+    │    │ Invalid   │
+    │    │ Coupon    │
+    │    └──────────┘
+    │
+    ▼
+┌─────────────────┐
+│ Check if        │
+│ coupon is       │
+│ active          │
+└────────┬────────┘
+         │
+    ┌────┴────┐
+    │         │
+    ▼         ▼
+┌───────┐ ┌──────────┐
+│Active?│ │ Inactive │
+└───┬───┘ └────┬─────┘
+    │          │
+    │          ▼
+    │    ┌──────────┐
+    │    │ Return   │
+    │    │ Error:   │
+    │    │ Coupon   │
+    │    │ Inactive │
+    │    └──────────┘
+    │
+    ▼
+┌─────────────────┐
+│ Set couponCode  │
+│ on Cart         │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Save Cart       │
+│ to cart_db      │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Calculate       │
+│ Discount:       │
+│ discount =      │
+│ amount *        │
+│ (discountPercent│
+│ / 100)          │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Calculate       │
+│ Total:          │
+│ total = amount -│
+│ discount        │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Return          │
+│ CartResponseDto │
+│ with discount   │
+│ applied         │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Frontend        │
+│ refreshes cart  │
+│ with new totals │
+└────────┬────────┘
+         │
+         ▼
+        END
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3.6 ORDER PLACEMENT FLOW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+START
+  │
+  ▼
+┌─────────────────┐
+│ Customer clicks │
+│ "Place Order"   │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Frontend opens  │
+│ Order Dialog    │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Customer enters │
+│ address & info  │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ POST /api/      │
+│ customer/       │
+│ placedOrder     │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Order Service   │
+│ receives request│
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Fetch Cart via  │
+│ CartClient:     │
+│ GET /api/       │
+│ customer/cart/  │
+│ {userId}        │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Cart Service    │
+│ returns Cart    │
+│ with items      │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Order Service   │
+│ creates         │
+│ CustomerOrder   │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ For each        │
+│ CartItem:       │
+│ Create OrderItem│
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Calculate       │
+│ Order Total     │
+│ (with coupon    │
+│ discount if     │
+│ applied)        │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Set Order       │
+│ Status = PLACED │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Save Order to   │
+│ order_db        │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Clear Cart via  │
+│ CartClient:     │
+│ DELETE /api/    │
+│ customer/cart/  │
+│ {userId}        │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Return          │
+│ OrderResponseDto│
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────┐
+│ Frontend shows  │
+│ Order           │
+│ Confirmation    │
+└────────┬────────┘
+         │
+         ▼
+        END
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+3.7 WISHLIST FLOW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ADD TO WISHLIST:
+  START
+    │
+    ▼
+  ┌─────────────────┐
+  │ Customer clicks │
+  │ Wishlist icon   │
+  └────────┬────────┘
+           │
+           ▼
+  ┌─────────────────┐
+  │ POST /api/      │
+  │ customer/       │
+  │ wishlist        │
+  │ {userId,        │
+  │  productId}    │
+  └────────┬────────┘
+           │
+           ▼
+  ┌─────────────────┐
+  │ Cart Service    │
+  │ checks if        │
+  │ wishlist exists  │
+  └────────┬────────┘
+           │
+      ┌────┴────┐
+      │         │
+      ▼         ▼
+  ┌───────┐ ┌──────────┐
+  │Exists │ │ Create   │
+  └───┬───┘ └────┬─────┘
+      │          │
+      └──────────┼─────────┐
+                 │         │
+                 ▼         ▼
+            ┌──────────┐
+            │ Check if │
+            │ product  │
+            │ already  │
+            │ in list  │
+            └────┬─────┘
+                 │
+            ┌────┴────┐
+            │         │
+            ▼         ▼
+       ┌───────┐ ┌──────────┐
+       │Exists │ │ Add Item │
+       └───┬───┘ └────┬─────┘
+           │          │
+           │          ▼
+           │    ┌──────────┐
+           │    │ Save to  │
+           │    │ cart_db  │
+           │    └────┬─────┘
+           │         │
+           ▼         │
+      ┌──────────┐   │
+      │ Return   │   │
+      │ Error:   │   │
+      │ Already  │   │
+      │ in List  │   │
+      └──────────┘   │
+                     │
+                     ▼
+                ┌──────────┐
+                │ Return   │
+                │ Success  │
+                └────┬─────┘
+                     │
+                     ▼
+                    END
+
+VIEW WISHLIST:
+  START
+    │
+    ▼
+  ┌─────────────────┐
+  │ GET /api/       │
+  │ customer/       │
+  │ wishlist/       │
+  │ {userId}        │
+  └────────┬────────┘
+           │
+           ▼
+  ┌─────────────────┐
+  │ Cart Service    │
+  │ retrieves       │
+  │ Wishlist        │
+  └────────┬────────┘
+           │
+           ▼
+  ┌─────────────────┐
+  │ For each item:  │
+  │ Fetch Product   │
+  │ via ProductClient│
+  └────────┬────────┘
+           │
+           ▼
+  ┌─────────────────┐
+  │ Return          │
+  │ WishlistResponse│
+  │ with products   │
+  └────────┬────────┘
+           │
+           ▼
+  ┌─────────────────┐
+  │ Frontend        │
+  │ displays        │
+  │ wishlist items  │
+  └────────┬────────┘
+           │
+           ▼
+          END
+
+REMOVE FROM WISHLIST:
+  START
+    │
+    ▼
+  ┌─────────────────┐
+  │ DELETE /api/    │
+  │ customer/       │
+  │ wishlist/       │
+  │ {userId}/       │
+  │ {productId}     │
+  └────────┬────────┘
+           │
+           ▼
+  ┌─────────────────┐
+  │ Cart Service    │
+  │ finds Wishlist  │
+  │ and removes     │
+  │ WishlistItem    │
+  └────────┬────────┘
+           │
+           ▼
+  ┌─────────────────┐
+  │ Save updated    │
+  │ Wishlist        │
+  └────────┬────────┘
+           │
+           ▼
+  ┌─────────────────┐
+  │ Return Success  │
+  └────────┬────────┘
+           │
+           ▼
+  ┌─────────────────┐
+  │ Frontend        │
+  │ refreshes list  │
+  └────────┬────────┘
+           │
+           ▼
+          END
+
+================================================================================
+4. MICROSERVICES + API FLOW
+================================================================================
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4.1 SERVICE ARCHITECTURE OVERVIEW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│                         CLIENT LAYER                                    │
+│                    Angular Frontend (Port 4200)                         │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                 │
+                                 │ HTTP/REST
+                                 │ (JWT Token in Header)
+                                 ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│                      API GATEWAY LAYER                                  │
+│                   Spring Cloud Gateway (Port 9005)                       │
+│                                                                         │
+│  Functions:                                                             │
+│  - Request Routing                                                      │
+│  - Load Balancing                                                       │
+│  - CORS Handling                                                       │
+│  - Service Discovery Integration                                        │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                 │
+                                 │ Service Discovery
+                                 │ (Eureka)
+                                 ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│                    SERVICE REGISTRY LAYER                               │
+│                    Eureka Server (Port 8761)                            │
+│                                                                         │
+│  Registered Services:                                                   │
+│  - AUTH-SERVICE                                                         │
+│  - PRODUCT-SERVICE                                                      │
+│  - CART-SERVICE                                                         │
+│  - ORDER-SERVICE                                                        │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                 │
+        ┌───────────────────────┼───────────────────────┐
+        │                       │                       │
+        ▼                       ▼                       ▼
+┌──────────────┐      ┌──────────────┐      ┌──────────────┐
+│   AUTH       │      │   PRODUCT    │      │    CART      │
+│  SERVICE     │      │   SERVICE    │      │   SERVICE    │
+│  (Port 9001) │      │  (Port 9002) │      │  (Port 8083) │
+│              │      │              │      │              │
+│ - Login      │      │ - CRUD       │      │ - Cart Ops   │
+│ - Signup     │      │ - Search    │      │ - Wishlist   │
+│ - JWT        │      │ - Categories │      │ - Coupons    │
+└──────┬───────┘      └──────┬───────┘      └──────┬───────┘
+       │                     │                     │
+       ▼                     ▼                     ▼
+┌──────────────┐      ┌──────────────┐      ┌──────────────┐
+│   auth_db    │      │  product_db  │      │   cart_db    │
+│   (MySQL)    │      │   (MySQL)    │      │   (MySQL)    │
+└──────────────┘      └──────────────┘      └──────────────┘
+                                 │
+                                 ▼
+                        ┌──────────────┐
+                        │    ORDER     │
+                        │   SERVICE    │
+                        │  (Port 8084) │
+                        │              │
+                        │ - Place Order│
+                        │ - Order Mgmt │
+                        │ - Analytics  │
+                        └──────┬───────┘
+                               │
+                               ▼
+                        ┌──────────────┐
+                        │   order_db   │
+                        │   (MySQL)    │
+                        └──────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4.2 REQUEST FLOW DETAILED BREAKDOWN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Example: Customer adds product to cart
+
+Step 1: CLIENT REQUEST
+  ┌─────────────────────────────────────┐
+  │ Angular Component                  │
+  │ customerService.addToCart(productId)│
+  └──────────────┬──────────────────────┘
+                 │
+                 │ HTTP POST
+                 │ URL: http://localhost:9005/api/customer/cart
+                 │ Headers:
+                 │   Authorization: Bearer <JWT_TOKEN>
+                 │   Content-Type: application/json
+                 │ Body: { userId: "123", productId: 456 }
+                 ▼
+
+Step 2: API GATEWAY PROCESSING
+  ┌─────────────────────────────────────┐
+  │ Spring Cloud Gateway                │
+  │                                     │
+  │ 1. Receives request                 │
+  │ 2. Matches route pattern:          │
+  │    /api/customer/cart/**            │
+  │ 3. Route config points to:         │
+  │    lb://CART-SERVICE                │
+  │ 4. Resolves service via Eureka      │
+  │ 5. Load balances if multiple       │
+  │    instances                        │
+  │ 6. Forwards request to Cart Service│
+  └──────────────┬──────────────────────┘
+                 │
+                 │ HTTP POST
+                 │ URL: http://CART-SERVICE/api/customer/cart
+                 │ (Internal service-to-service)
+                 ▼
+
+Step 3: SERVICE DISCOVERY
+  ┌─────────────────────────────────────┐
+  │ Eureka Server                       │
+  │                                     │
+  │ Service Registry:                   │
+  │ - CART-SERVICE:                     │
+  │   - Instance 1: localhost:8083      │
+  │   - Instance 2: localhost:8084      │
+  │                                     │
+  │ Returns:                            │
+  │ Available instance URL              │
+  └──────────────┬──────────────────────┘
+                 │
+                 │ Service URL
+                 ▼
+
+Step 4: CART SERVICE PROCESSING
+  ┌─────────────────────────────────────┐
+  │ Cart Service                        │
+  │                                     │
+  │ 1. Receives request                 │
+  │ 2. Validates JWT (if implemented)   │
+  │ 3. Processes business logic:         │
+  │    - Find/Create Cart               │
+  │    - Add/Update CartItem            │
+  │ 4. Needs Product details:          │
+  │    → Calls Product Service         │
+  │      via ProductClient              │
+  └──────────────┬──────────────────────┘
+                 │
+                 │ HTTP GET
+                 │ http://product-service/product/456
+                 │ (Service-to-Service)
+                 ▼
+
+Step 5: INTER-SERVICE COMMUNICATION
+  ┌─────────────────────────────────────┐
+  │ Product Service                    │
+  │                                     │
+  │ 1. Receives request                │
+  │ 2. Queries product_db              │
+  │ 3. Returns Product DTO             │
+  └──────────────┬──────────────────────┘
+                 │
+                 │ Product Data
+                 ▼
+
+Step 6: CART SERVICE CONTINUES
+  ┌─────────────────────────────────────┐
+  │ Cart Service                        │
+  │                                     │
+  │ 1. Receives Product data           │
+  │ 2. Completes CartItem creation      │
+  │ 3. Calculates totals                │
+  │ 4. Saves to cart_db                 │
+  │ 5. Builds CartResponseDto           │
+  └──────────────┬──────────────────────┘
+                 │
+                 │ CartResponseDto
+                 ▼
+
+Step 7: RESPONSE FLOW BACK
+  ┌─────────────────────────────────────┐
+  │ API Gateway                         │
+  │                                     │
+  │ 1. Receives response                │
+  │ 2. Adds CORS headers                │
+  │ 3. Forwards to client               │
+  └──────────────┬──────────────────────┘
+                 │
+                 │ HTTP 200 OK
+                 │ Body: CartResponseDto
+                 ▼
+
+Step 8: CLIENT RECEIVES RESPONSE
+  ┌─────────────────────────────────────┐
+  │ Angular Component                    │
+  │                                     │
+  │ 1. Receives response                │
+  │ 2. Updates UI                       │
+  │ 3. Shows success message            │
+  └─────────────────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4.3 SERVICE-TO-SERVICE COMMUNICATION PATTERNS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Pattern 1: SYNCHRONOUS HTTP CALLS (REST)
+  ┌──────────────┐                    ┌──────────────┐
+  │ Cart Service │ ───HTTP GET───────►│Product Service│
+  │              │                    │              │
+  │ Needs product│                    │ Returns      │
+  │ details      │                    │ Product DTO  │
+  └──────────────┘                    └──────────────┘
+
+  Used for:
+  - Cart Service → Product Service (get product details)
+  - Order Service → Cart Service (get cart for order)
+  - Order Service → Product Service (get product details)
+
+Pattern 2: SERVICE DISCOVERY VIA EUREKA
+  ┌──────────────┐                    ┌──────────────┐
+  │ Cart Service │ ───Lookup────────►│ Eureka       │
+  │              │                    │              │
+  │ Needs        │                    │ Returns      │
+  │ Product      │                    │ Service URL  │
+  │ Service URL  │                    │              │
+  └──────────────┘                    └──────────────┘
+
+Pattern 3: LOAD BALANCING
+  ┌──────────────┐
+  │ API Gateway  │
+  └──────┬───────┘
+         │
+         ├──────────────┐
+         │              │
+         ▼              ▼
+  ┌──────────┐   ┌──────────┐
+  │ Product  │   │ Product  │
+  │ Service  │   │ Service  │
+  │ Instance │   │ Instance │
+  │    1     │   │    2     │
+  └──────────┘   └──────────┘
+
+  Eureka + Spring Cloud LoadBalancer automatically
+  distributes requests across multiple instances
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4.4 API ENDPOINT ROUTING TABLE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌──────────────────────┬──────────────────┬─────────────────────────────┐
+│ Client Request Path  │ Gateway Route    │ Target Service              │
+├──────────────────────┼──────────────────┼─────────────────────────────┤
+│ /auth/**             │ auth-service     │ Auth Service (Port 9001)    │
+│ /product/**          │ product-service │ Product Service (Port 9002)  │
+│ /api/customer/cart/**│ cart-service     │ Cart Service (Port 8083)    │
+│ /api/customer/       │ cart-service     │ Cart Service (Port 8083)    │
+│   wishlist/**        │                  │                             │
+│ /api/customer/       │ cart-service     │ Cart Service (Port 8083)    │
+│   coupon/**          │                  │                             │
+│ /api/admin/coupons/** │ cart-service     │ Cart Service (Port 8083)    │
+│ /api/customer/       │ order-service    │ Order Service (Port 8084)   │
+│   placedOrder        │                  │                             │
+│ /api/customer/       │ order-service    │ Order Service (Port 8084)   │
+│   myOrders/**        │                  │                             │
+│ /api/admin/          │ order-service    │ Order Service (Port 8084)   │
+│   placedOrders       │                  │                             │
+│ /api/admin/order/**  │ order-service    │ Order Service (Port 8084)   │
+└──────────────────────┴──────────────────┴─────────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4.5 DATA FLOW EXAMPLE: ORDER PLACEMENT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 1. CLIENT REQUEST                                                        │
+│    POST /api/customer/placedOrder                                       │
+│    Body: { userId, address, orderDescription }                          │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 2. API GATEWAY                                                           │
+│    Routes to: lb://ORDER-SERVICE                                        │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                │
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 3. ORDER SERVICE                                                         │
+│    Receives request                                                     │
+│    Needs cart data                                                      │
+│    → Calls Cart Service via CartClient                                  │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                │
+                                │ HTTP GET
+                                │ /api/customer/cart/{userId}
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 4. CART SERVICE                                                          │
+│    Returns CartResponseDto with:                                        │
+│    - CartItems (productId, quantity, price)                             │
+│    - Total amount                                                       │
+│    - Applied coupon code                                                │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                │
+                                │ Cart Data
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 5. ORDER SERVICE                                                         │
+│    Creates CustomerOrder                                                │
+│    For each CartItem:                                                   │
+│      → Calls Product Service via ProductClient                          │
+│        to get product details                                           │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                │
+                                │ HTTP GET
+                                │ /product/{productId}
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 6. PRODUCT SERVICE                                                       │
+│    Returns Product details                                              │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                │
+                                │ Product Data
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 7. ORDER SERVICE                                                         │
+│    Creates OrderItems from CartItems + Product data                     │
+│    Calculates order total                                               │
+│    Applies coupon discount if coupon_code exists                        │
+│    Saves CustomerOrder + OrderItems to order_db                         │
+│    → Calls Cart Service to clear cart                                   │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                │
+                                │ HTTP DELETE
+                                │ /api/customer/cart/{userId}
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 8. CART SERVICE                                                          │
+│    Clears cart from cart_db                                             │
+│    Returns success                                                      │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                │
+                                │ Success
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 9. ORDER SERVICE                                                         │
+│    Returns OrderResponseDto                                             │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                │
+                                │ Order Data
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 10. API GATEWAY                                                          │
+│     Forwards response to client                                         │
+└───────────────────────────────┬─────────────────────────────────────────┘
+                                │
+                                │ HTTP 200 OK
+                                │ OrderResponseDto
+                                ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│ 11. CLIENT                                                                │
+│     Receives order confirmation                                          │
+│     Updates UI                                                           │
+└─────────────────────────────────────────────────────────────────────────┘
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+4.6 DATABASE ISOLATION PATTERN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Each microservice has its own database:
+
+┌─────────────────┐      ┌─────────────────┐
+│  Auth Service   │      │ Product Service │
+│                 │      │                 │
+│  ┌───────────┐  │      │  ┌───────────┐  │
+│  │  auth_db  │  │      │  │product_db │  │
+│  └───────────┘  │      │  └───────────┘  │
+└─────────────────┘      └─────────────────┘
+
+┌─────────────────┐      ┌─────────────────┐
+│  Cart Service   │      │ Order Service    │
+│                 │      │                 │
+│  ┌───────────┐  │      │  ┌───────────┐  │
+│  │  cart_db  │  │      │  │ order_db  │  │
+│  └───────────┘  │      │  └───────────┘  │
+└─────────────────┘      └─────────────────┘
+
+Benefits:
+- Service independence
+- Scalability
+- Technology flexibility
+- Data isolation
+- Fault tolerance
+
+Data Consistency:
+- Eventual consistency via service calls
+- No distributed transactions
+- Each service manages its own data
+
+================================================================================
+5. SUMMARY
+================================================================================
+
+This E-Commerce platform follows microservices architecture principles:
+
+✓ Service Discovery: Eureka for dynamic service registration
+✓ API Gateway: Single entry point for all client requests
+✓ Database Per Service: Each service has independent database
+✓ Inter-Service Communication: REST APIs via service discovery
+✓ Authentication: JWT-based token authentication
+✓ Load Balancing: Automatic via Spring Cloud LoadBalancer
+✓ Scalability: Each service can scale independently
+✓ Separation of Concerns: Each service handles specific domain
+
+The system supports:
+- Customer: Browse, Cart, Wishlist, Orders, Coupons
+- Admin: Product Management, Order Management, Coupons, Analytics
+
+All services communicate through the API Gateway, which routes requests
+to appropriate microservices based on URL patterns. Service-to-service
+communication uses REST APIs with service discovery via Eureka.
+
+================================================================================
+END OF DOCUMENTATION
+================================================================================

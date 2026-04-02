@@ -1,0 +1,105 @@
+<section class="dashboard-shell">
+
+  <!-- Hero Banner -->
+  <app-banner
+    class="dashboard-banner"
+    title="Discover your next favorite product"
+    subtitle="Handpicked deals, fresh drops and everyday essentials at prices you’ll love."
+    ctaLabel="Start Shopping"
+    [showCta]="true"
+    gradientClass="primary" align="center">
+  </app-banner>
+
+  <!-- Category pills -->
+  <section class="section categories">
+    <header class="section-header">
+      <h2>Shop by category</h2>
+      <p>Browse curated collections across electronics, fashion and more.</p>
+    </header>
+    <div class="category-chips">
+
+      <button mat-stroked-button color="primary" class="chip" (click)="filterByCategory('Laptops')">
+        <mat-icon>laptop_mac</mat-icon>
+        <span>Laptops</span>
+      </button>
+    
+      <button mat-stroked-button color="primary" class="chip" (click)="filterByCategory('Clothes')">
+        <mat-icon>checkroom</mat-icon>
+        <span>Clothes</span>
+      </button>
+    
+      <button mat-stroked-button color="primary" class="chip" (click)="filterByCategory('Mobiles')">
+        <mat-icon>phone_iphone</mat-icon>
+        <span>Mobiles</span>
+      </button>
+    
+      <button mat-stroked-button color="primary" class="chip" (click)="filterByCategory('Gaming')">
+        <mat-icon>sports_esports</mat-icon>
+        <span>Gaming</span>
+      </button>
+    
+      <!-- ✅ optional: show all button -->
+      <button mat-raised-button color="accent" class="chip" (click)="getAllProducts()">
+        <mat-icon>apps</mat-icon>
+        <span>All</span>
+      </button>
+    
+    </div>
+    
+  </section>
+
+  <!-- Search -->
+  <section class="section search">
+    <form [formGroup]="searchProductForm" class="search-form" (ngSubmit)="submitForm()">
+      <mat-form-field appearance="outline" class="search-input">
+        <mat-label>Search for products</mat-label>
+        <input matInput formControlName="title" placeholder="Search by name or keyword">
+        <button mat-icon-button matSuffix color="primary" type="submit" [disabled]="searchProductForm.invalid">
+          <mat-icon>search</mat-icon>
+        </button>
+      </mat-form-field>
+    </form>
+  </section>
+
+  <!-- Product sections -->
+  <section class="section products">
+    <header class="section-header">
+      <h2>Featured products</h2>
+      <p>Trending picks curated just for you.</p>
+    </header>
+
+    <div class="product-grid">
+      <mat-card class="product-card" *ngFor="let product of products">
+        <div class="product-image">
+          <img [src]="product.processedImg" alt="product-image" />
+        </div>
+        <div class="product-body">
+          <h3 class="product-name" [routerLink]="['/customer/product', product.id]">
+            {{ product.name }}
+          </h3>
+          <p class="product-description">
+            {{ product.description }}
+          </p>
+          <div class="product-meta">
+            <div class="price-row">
+              <span class="price">₹ {{ product.price }}</span>
+              <span class="badge">New</span>
+            </div>
+            <div class="secondary">
+              <span class="category">{{ product.category?.name }}</span>
+              <span class="rating">
+                <mat-icon>star</mat-icon>
+                4.5
+              </span>
+            </div>
+          </div>
+          <button mat-raised-button color="primary" class="cta" (click)="addToCart(product.id)">
+            <mat-icon>shopping_cart</mat-icon>
+            Add to cart
+          </button>
+        </div>
+      </mat-card>
+    </div>
+  </section>
+
+</section>

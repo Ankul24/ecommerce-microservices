@@ -1,0 +1,107 @@
+/* ========================= */
+/*       HOME PAGE CSS       */
+/* ========================= */
+
+.home-container {
+  padding: 50px 20px;
+  text-align: center;
+  background: #f7f9fc;
+  min-height: calc(100vh - 64px);
+}
+
+/* Welcome Card */
+.welcome-card {
+  max-width: 600px;
+  margin: auto;
+  background: #ffffff;
+  padding: 40px 30px;
+  border-radius: 14px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+}
+
+.icon-circle {
+  width: 80px;
+  height: 80px;
+  background: linear-gradient(135deg, #209bc4, #2457c5);
+  margin: auto;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-circle mat-icon {
+  color: white;
+  font-size: 40px;
+  width: 40px;
+  height: 40px;
+}
+
+.welcome-card h1 {
+  margin-top: 20px;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.welcome-card p {
+  color: #666;
+  margin: 10px 0 25px;
+}
+
+.action-buttons button {
+  margin: 0 10px;
+  padding: 10px 30px;
+  border-radius: 25px;
+  font-weight: 600;
+}
+
+/* Features Section */
+.features {
+  margin-top: 60px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 30px;
+}
+
+.feature-box {
+  background: white;
+  padding: 25px 20px;
+  border-radius: 12px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.feature-box:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 12px 28px rgba(0,0,0,0.12);
+}
+
+.feature-box mat-icon {
+  font-size: 40px;
+  width: 40px;
+  height: 40px;
+  color: #209bc4;
+  margin-bottom: 10px;
+}
+
+.feature-box h3 {
+  margin: 10px 0;
+  font-weight: 600;
+}
+
+.feature-box p {
+  color: #666;
+  font-size: 14px;
+}
+
+/* Mobile responsive */
+@media (max-width: 600px) {
+  .welcome-card h1 {
+    font-size: 22px;
+  }
+
+  .action-buttons button {
+    margin: 8px 0;
+    width: 100%;
+  }
+}

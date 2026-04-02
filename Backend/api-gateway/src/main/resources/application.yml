@@ -1,0 +1,68 @@
+server:
+  port: 9005
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: true
+
+          routes:
+            - id: auth-service
+              uri: lb://AUTH-SERVICE
+              predicates:
+              - Path=/auth/**
+#          filters:
+#            - StripPrefix=1
+
+            - id: product-service
+              uri: lb://PRODUCT-SERVICE
+              predicates:
+              - Path=/product/**
+#          filters:
+#            - StripPrefix=1
+
+            - id: cart-service
+              uri: lb://CART-SERVICE
+              predicates:
+              - Path=/api/customer/cart/**,/api/customer/addition,/api/customer/deduction,/api/customer/coupon/**,/api/customer/wishlist/**,/api/admin/coupons/**
+
+            - id: order-service
+              uri: lb://ORDER-SERVICE
+              predicates:
+              - Path=/api/customer/placedOrder,/api/customer/myOrders/**,/api/customer/ordered-products/**,/api/admin/placedOrders,/api/admin/order/**,/api/admin/order/analytics
+
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            corsConfigurations:
+              '[/**]':
+                allowedOriginPatterns:
+                  - "http://localhost:4200"
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders:
+                  - "*"
+                exposedHeaders:
+                  - Authorization
+                allowCredentials: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true
+
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG

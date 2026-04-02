@@ -1,0 +1,65 @@
+/* ========================= */
+/*        NAVBAR CSS         */
+/* ========================= */
+
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  padding: 0 24px;
+  height: 64px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  background-color: #209bc4;
+  display: flex;
+  align-items: center;
+}
+
+/* Brand / Logo */
+.navbar-brand {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: pointer;
+  color: white;
+}
+
+/* Spacer pushes buttons to right */
+.spacer {
+  flex: 1 1 auto;
+}
+
+/* Navbar buttons */
+.navbar button {
+  margin-left: 8px;
+  font-weight: 500;
+  text-transform: uppercase;
+  color: white;
+}
+
+/* Active route styling */
+.active {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+/* Hover effect */
+.navbar button:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* Mobile responsive navbar */
+@media (max-width: 600px) {
+  .navbar {
+    padding: 0 10px;
+    background-color: #2457c5 !important;
+  }
+
+  .navbar-brand {
+    font-size: 18px;
+  }
+
+  .navbar button {
+    font-size: 12px;
+    margin-left: 4px;
+  }
+}

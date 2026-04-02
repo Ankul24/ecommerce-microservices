@@ -1,0 +1,53 @@
+<mat-sidenav-container class="admin-shell">
+  <mat-sidenav class="admin-sidenav" mode="side" opened>
+    <div class="brand">
+      <mat-icon>shopping_bag</mat-icon>
+      <span>Shop-IT Admin</span>
+    </div>
+    <nav class="nav-links">
+      <a mat-button routerLink="/admin/dashboard" routerLinkActive="active">
+        <mat-icon>space_dashboard</mat-icon>
+        <span>Dashboard</span>
+      </a>
+      <a mat-button routerLink="/admin/category" routerLinkActive="active">
+        <mat-icon>space_dashboard</mat-icon>
+        <span>Category</span>
+      </a>
+      <a mat-button routerLink="/admin/product" routerLinkActive="active">
+        <mat-icon>inventory_2</mat-icon>
+        <span>Products</span>
+      </a>
+      <a mat-button routerLink="/admin/orders" routerLinkActive="active">
+        <mat-icon>receipt_long</mat-icon>
+        <span>Orders</span>
+      </a>
+      <a mat-button routerLink="/admin/analytics" routerLinkActive="active">
+        <mat-icon>insights</mat-icon>
+        <span>Analytics</span>
+      </a>
+      <a mat-button routerLink="/admin/coupons" routerLinkActive="active">
+        <mat-icon>local_offer</mat-icon>
+        <span>Coupons</span>
+      </a>
+    </nav>
+    <div class="nav-footer">
+      <button mat-stroked-button color="warn" (click)="logout()">
+        <mat-icon>logout</mat-icon>
+        Logout
+      </button>
+    </div>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="admin-content">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h1>Admin Dashboard</h1>
+        <p>Monitor store performance, manage catalogue and fulfil orders.</p>
+      </div>
+    </header>
+
+    <main class="content-wrapper">
+      <router-outlet></router-outlet>
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>
